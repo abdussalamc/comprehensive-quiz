@@ -1446,15 +1446,15 @@
             onAuthStateChanged
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import {
-            getFirestore,
-            doc,
-            getDoc,
-            setDoc,
-            updateDoc,
-            deleteField,
-            onSnapshot,
-            runTransaction
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    getFirestore,
+    doc,
+    getDoc,
+    setDoc,
+    updateDoc,
+    deleteField,
+    onSnapshot,
+    runTransaction
+} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         /* =====================================================================
            1. GLOBAL ERROR DIAGNOSTICS & TOAST NOTIFICATIONS
@@ -2054,7 +2054,13 @@
             }
             try {
                 state.firebaseApp = initializeApp(parsedConfig);
-                state.db = getFirestore(state.firebaseApp);
+                try {
+    state.db = initializeFirestore(state.firebaseApp, {
+        experimentalAutoDetectLongPolling: true
+    });
+} catch (_) {
+    state.db = getFirestore(state.firebaseApp);
+}
                 state.auth = getAuth(state.firebaseApp);
                 const token = (typeof __initial_auth_token !== "undefined" && __initial_auth_token)
                     ? String(__initial_auth_token).trim()
@@ -5156,40 +5162,45 @@ function renderArena(room) {
             initFirebase();
         });
     </script>
-    <!-- ===== FIREBASE GOOGLE SIGN-IN GATE (FIRESTORE ALLOWLIST) ===== -->
-<div id="apex-auth-gate" style="position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 20% 0%, #1e1b4b 0%, #0b1026 52%, #050816 100%);font-family:'Inter',system-ui,sans-serif;color:#f8fafc;">
-  <div style="width:100%;max-width:420px;background:rgba(15,23,42,0.95);border:1px solid rgba(148,163,184,0.22);border-radius:20px;padding:32px 26px;text-align:center;box-shadow:0 24px 50px rgba(0,0,0,0.7);">
-    <div style="font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:#fbbf24;font-weight:700;margin-bottom:8px;">Private Beta Access</div>
+    <!-- ===== FIREBASE ROLE-BASED ACCESS GATE (GUEST JOIN + PER-FEATURE PERMISSIONS) ===== -->
+<div id="apex-auth-gate" style="display:none;position:fixed;inset:0;z-index:999999;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 20% 0%, #1e1b4b 0%, #0b1026 52%, #050816 100%);font-family:'Inter',system-ui,sans-serif;color:#f8fafc;">
+  <div style="width:100%;max-width:420px;background:rgba(15,23,42,0.96);border:1px solid rgba(148,163,184,0.22);border-radius:20px;padding:30px 26px;text-align:center;box-shadow:0 24px 50px rgba(0,0,0,0.75);">
+    <div style="font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:#fbbf24;font-weight:700;margin-bottom:8px;">Member &amp; Host Access</div>
     <h2 style="font-size:24px;font-weight:800;margin:0 0 10px;">Apex Exam Arena</h2>
     <p id="apex-auth-msg" style="font-size:14px;color:#cbd5e1;margin:0 0 22px;line-height:1.5;">
-      Sign in with your approved Google account to continue.
+      Sign in with your approved Google account to unlock Host or Solo Practice features.
     </p>
     <button id="apex-google-btn" type="button" style="width:100%;padding:12px 18px;border:none;border-radius:12px;background:linear-gradient(135deg,#fbbf24 0%,#f59e0b 55%,#d97706 100%);color:#0f172a;font-size:15px;font-weight:700;cursor:pointer;">
       Sign in with Google
+    </button>
+    <button id="apex-gate-close-btn" type="button" style="display:none;width:100%;margin-top:10px;padding:10px 16px;border:1px solid rgba(148,163,184,0.3);border-radius:12px;background:rgba(30,41,59,0.7);color:#cbd5e1;font-size:13px;font-weight:600;cursor:pointer;">
+      Back to Join Quiz Room
     </button>
     <p id="apex-auth-error" style="display:none;margin:16px 0 0;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.35);color:#fca5a5;font-size:13px;line-height:1.4;"></p>
   </div>
 </div>
 
-<div id="apex-user-badge" style="display:none;position:fixed;bottom:14px;right:14px;z-index:99999;align-items:center;gap:10px;padding:8px 12px;border-radius:999px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.25);font-size:12px;color:#e2e8f0;box-shadow:0 8px 24px rgba(0,0,0,0.45);">
-  <span id="apex-user-email"></span>
-  <button id="apex-signout-btn" type="button" style="border:none;background:rgba(239,68,68,0.2);color:#fca5a5;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;">Sign out</button>
+<div id="apex-user-badge" style="display:flex;position:fixed;bottom:44px;right:14px;z-index:99999;align-items:center;gap:10px;padding:7px 12px;border-radius:999px;background:rgba(15,23,42,0.94);border:1px solid rgba(148,163,184,0.28);font-size:12px;color:#e2e8f0;box-shadow:0 8px 24px rgba(0,0,0,0.45);">
+  <span id="apex-user-email">Guest (Join Only)</span>
+  <button id="apex-open-login-btn" type="button" style="border:none;background:rgba(251,191,36,0.2);color:#fde68a;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;">Host / Member Sign In</button>
+  <button id="apex-signout-btn" type="button" style="display:none;border:none;background:rgba(239,68,68,0.2);color:#fca5a5;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;">Sign out</button>
 </div>
 
 <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
   import {
     getAuth,
     GoogleAuthProvider,
     signInWithPopup,
     onAuthStateChanged,
     signOut
-  } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+  } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
   import {
     getFirestore,
+    initializeFirestore,
     doc,
     getDoc
-  } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+  } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
   const authGateConfig = {
     apiKey: "AIzaSyA4Op_p4JAcMPzvroMdXCXeYT5H5Dofsos",
@@ -5202,7 +5213,12 @@ function renderArena(room) {
 
   const gateApp = initializeApp(authGateConfig, "apex-auth-gate");
   const auth = getAuth(gateApp);
-  const db = getFirestore(gateApp);
+  let db;
+  try {
+    db = initializeFirestore(gateApp, { experimentalAutoDetectLongPolling: true });
+  } catch (_) {
+    db = getFirestore(gateApp);
+  }
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
 
@@ -5210,26 +5226,154 @@ function renderArena(room) {
   const msg = document.getElementById("apex-auth-msg");
   const errBox = document.getElementById("apex-auth-error");
   const loginBtn = document.getElementById("apex-google-btn");
-  const badge = document.getElementById("apex-user-badge");
+  const closeGateBtn = document.getElementById("apex-gate-close-btn");
   const emailLabel = document.getElementById("apex-user-email");
+  const openLoginBtn = document.getElementById("apex-open-login-btn");
   const signOutBtn = document.getElementById("apex-signout-btn");
 
+  const createBtn = document.getElementById("createRoomBtn");
+  const joinBtn = document.getElementById("joinRoomBtn");
+  const soloBtn = document.getElementById("openPracticeModeBtn");
+  const headerAiBtn = document.getElementById("headerAiKeysBtn");
+  const landingAiBtn = document.getElementById("landingConfigureAiBtn");
+
+  const createCard = createBtn?.closest("div.rounded-2xl");
+  const joinCard = joinBtn?.closest("div.rounded-2xl");
+  const soloCard = soloBtn?.closest("div.rounded-2xl");
+  const aiStudioCard = landingAiBtn?.closest("div.rounded-2xl");
+  const firebaseDetails = document.getElementById("firebaseConfigInput")?.closest("details");
+  const cardsGrid = createCard?.parentElement;
+
+  let perms = {
+    canJoin: false,
+    canCreateRoom: false,
+    canSoloPractice: false,
+    allAccess: false,
+    guestCanStay: false
+  };
   let lastErrorText = "";
-  document.body.style.overflow = "hidden";
 
   const showError = (text) => {
     errBox.textContent = text;
     errBox.style.display = "block";
   };
 
+  const openGateModal = (customMsg = null, allowClose = perms.guestCanStay) => {
+    if (customMsg) msg.textContent = customMsg;
+    closeGateBtn.style.display = allowClose ? "block" : "none";
+    gate.style.display = "flex";
+    document.body.style.overflow = "hidden";
+  };
+
+  const closeGateModal = () => {
+    gate.style.display = "none";
+    document.body.style.overflow = "";
+  };
+
+  // Hide restricted sections immediately while loading config to avoid flashing
+  const applyPermissionsUI = (nextPerms, signedInEmail = "") => {
+    perms = nextPerms;
+    const canUseAi = perms.canCreateRoom || perms.canSoloPractice || perms.allAccess;
+
+    if (createCard) createCard.style.display = perms.canCreateRoom ? "" : "none";
+    if (joinCard) joinCard.style.display = perms.canJoin ? "" : "none";
+    if (soloCard) soloCard.style.display = perms.canSoloPractice ? "" : "none";
+    if (aiStudioCard) aiStudioCard.style.display = canUseAi ? "" : "none";
+    if (headerAiBtn) headerAiBtn.style.display = canUseAi ? "" : "none";
+    if (firebaseDetails) firebaseDetails.style.display = perms.allAccess ? "" : "none";
+
+    // Center remaining landing cards cleanly
+    if (cardsGrid) {
+      const visibleCount = [perms.canCreateRoom, perms.canJoin, perms.canSoloPractice].filter(Boolean).length;
+      if (visibleCount === 1) {
+        cardsGrid.className = "grid grid-cols-1 max-w-lg mx-auto gap-5 mt-6 text-left";
+      } else if (visibleCount === 2) {
+        cardsGrid.className = "grid grid-cols-1 md:grid-cols-2 max-w-3xl mx-auto gap-5 mt-6 text-left";
+      } else {
+        cardsGrid.className = "grid grid-cols-1 md:grid-cols-3 gap-5 mt-6 text-left";
+      }
+    }
+
+    if (signedInEmail) {
+      const roles = [];
+      if (perms.allAccess) roles.push("All Access");
+      else {
+        if (perms.canCreateRoom) roles.push("Host");
+        if (perms.canSoloPractice) roles.push("Solo");
+        if (perms.canJoin) roles.push("Join");
+      }
+      emailLabel.textContent = `${signedInEmail} (${roles.join(" · ") || "Limited"})`;
+      openLoginBtn.style.display = "none";
+      signOutBtn.style.display = "inline-block";
+    } else {
+      emailLabel.textContent = perms.guestCanStay ? "Guest Mode" : "Not signed in";
+      openLoginBtn.style.display = "inline-block";
+      signOutBtn.style.display = "none";
+    }
+
+    if (perms.canJoin || perms.canCreateRoom || perms.canSoloPractice) {
+      if (!lastErrorText) closeGateModal();
+    } else {
+      openGateModal("Sign in with your approved Google account to continue.", false);
+    }
+  };
+
+  // Initial safe lock before Firestore responds
+  applyPermissionsUI({ canJoin: false, canCreateRoom: false, canSoloPractice: false, allAccess: false, guestCanStay: false });
+
+  // Capture-phase click guards so locked actions cannot be triggered
+  const guardClick = (el, checkFn, label) => {
+    if (!el) return;
+    el.addEventListener("click", (e) => {
+      if (!checkFn()) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openGateModal(`Sign in with an approved Google account to use ${label}.`, perms.guestCanStay);
+      }
+    }, true);
+  };
+  guardClick(createBtn, () => perms.canCreateRoom, "Create Live Quiz Room");
+  guardClick(soloBtn, () => perms.canSoloPractice, "Solo Practice Mode");
+  guardClick(joinBtn, () => perms.canJoin, "Join Quiz Room");
+  guardClick(headerAiBtn, () => perms.canCreateRoom || perms.canSoloPractice, "AI Keys");
+  guardClick(landingAiBtn, () => perms.canCreateRoom || perms.canSoloPractice, "AI Keys");
+
+  async function loadGlobalConfig() {
+    try {
+      const snap = await getDoc(doc(db, "app_config", "access"));
+      if (snap.exists()) {
+        const d = snap.data() || {};
+        return {
+          allowAllPublic: d.allowAllPublic === true,
+          publicJoinWithoutLogin: d.publicJoinWithoutLogin === true,
+          publicCreateRoom: d.publicCreateRoom === true,
+          publicSoloPractice: d.publicSoloPractice === true
+        };
+      }
+    } catch (_) { /* fall back to guest join-only default */ }
+    return {
+      allowAllPublic: false,
+      publicJoinWithoutLogin: true,
+      publicCreateRoom: false,
+      publicSoloPractice: false
+    };
+  }
+
   onAuthStateChanged(auth, async (user) => {
+    const cfg = await loadGlobalConfig();
+    const guestPerms = {
+      canJoin: cfg.allowAllPublic || cfg.publicJoinWithoutLogin,
+      canCreateRoom: cfg.allowAllPublic || cfg.publicCreateRoom,
+      canSoloPractice: cfg.allowAllPublic || cfg.publicSoloPractice,
+      allAccess: cfg.allowAllPublic,
+      guestCanStay: cfg.allowAllPublic || cfg.publicJoinWithoutLogin || cfg.publicCreateRoom || cfg.publicSoloPractice
+    };
+
     if (!user) {
-      gate.style.display = "flex";
-      badge.style.display = "none";
-      document.body.style.overflow = "hidden";
-      msg.textContent = "Sign in with your approved Google account to continue.";
+      applyPermissionsUI(guestPerms, "");
       if (lastErrorText) {
         showError(lastErrorText);
+        openGateModal("Sign in with an approved Google account to unlock additional features.", guestPerms.guestCanStay);
       } else {
         errBox.style.display = "none";
       }
@@ -5237,40 +5381,54 @@ function renderArena(room) {
     }
 
     const email = (user.email || "").trim().toLowerCase();
-    msg.textContent = "Verifying access...";
+    msg.textContent = "Checking your permissions...";
 
     try {
-      let isAllowed = false;
-
-      // 1. Check if public mode is switched ON in app_config/access
-      const cfgSnap = await getDoc(doc(db, "app_config", "access"));
-      if (cfgSnap.exists() && cfgSnap.data().allowAllPublic === true) {
-        isAllowed = true;
-      }
-
-      // 2. Otherwise check if this exact email is active in allowed_users
-      if (!isAllowed && email) {
+      let userData = null;
+      if (email) {
         const userSnap = await getDoc(doc(db, "allowed_users", email));
         if (userSnap.exists() && userSnap.data().active !== false) {
-          isAllowed = true;
+          userData = userSnap.data();
         }
       }
 
-      if (isAllowed) {
-        lastErrorText = "";
-        errBox.style.display = "none";
-        gate.style.display = "none";
-        badge.style.display = "flex";
-        emailLabel.textContent = email;
-        document.body.style.overflow = "";
-      } else {
-        lastErrorText = `Access denied for ${email}. Ask the admin to approve your Gmail.`;
+      if (!userData && !cfg.allowAllPublic) {
+        lastErrorText = `No Host/Solo permissions found for ${email}. Ask the admin to approve your Gmail.`;
         await signOut(auth);
+        return;
       }
+
+      const u = userData || {};
+      const hasSpecificFlag = ("allAccess" in u) || ("canCreateRoom" in u) || ("canSoloPractice" in u) || ("canJoin" in u);
+      const hasAll = cfg.allowAllPublic || u.allAccess === true || (!hasSpecificFlag && u.active === true);
+
+      const userPerms = {
+        allAccess: hasAll,
+        canJoin: hasAll || guestPerms.canJoin || u.canJoin === true,
+        canCreateRoom: hasAll || guestPerms.canCreateRoom || u.canCreateRoom === true,
+        canSoloPractice: hasAll || guestPerms.canSoloPractice || u.canSoloPractice === true,
+        guestCanStay: guestPerms.guestCanStay
+      };
+
+      lastErrorText = "";
+      errBox.style.display = "none";
+      applyPermissionsUI(userPerms, email);
     } catch (err) {
-      lastErrorText = "Could not verify access (" + (err.code || err.message) + "). Check your Firestore rules.";
+      lastErrorText = "Could not verify permissions (" + (err.code || err.message) + "). Check your Firestore rules.";
       await signOut(auth);
     }
+  });
+
+  openLoginBtn.addEventListener("click", () => {
+    lastErrorText = "";
+    errBox.style.display = "none";
+    openGateModal("Sign in with your approved Google account to unlock Host or Solo Practice features.", perms.guestCanStay);
+  });
+
+  closeGateBtn.addEventListener("click", () => {
+    lastErrorText = "";
+    errBox.style.display = "none";
+    closeGateModal();
   });
 
   loginBtn.addEventListener("click", async () => {
@@ -5282,7 +5440,7 @@ function renderArena(room) {
       await signInWithPopup(auth, provider);
     } catch (err) {
       showError("Sign-in failed: " + (err.code || err.message));
-      msg.textContent = "Sign in with your approved Google account to continue.";
+      msg.textContent = "Sign in with your approved Google account.";
     } finally {
       loginBtn.disabled = false;
     }
@@ -5293,6 +5451,6 @@ function renderArena(room) {
     signOut(auth);
   });
 </script>
-<!-- ===== END FIREBASE GOOGLE SIGN-IN GATE ===== -->
+<!-- ===== END FIREBASE ROLE-BASED ACCESS GATE ===== -->
 </body>
 </html>
